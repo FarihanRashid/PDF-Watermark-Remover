@@ -1,3 +1,4 @@
+import json
 import multiprocessing as mp
 import os
 import queue
@@ -18,6 +19,10 @@ except Exception:
     _Base, HAS_DND = tk.Tk, False
 
 
+SETTINGS_FILE = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "settings.json"))
+_NOT_SAVED = {"page"}                    # per-session values
+
+
 class App(_Base):
     def __init__(self):
         super().__init__()
@@ -36,13 +41,38 @@ class App(_Base):
             "ink": tk.DoubleVar(value=0.60), "cut": tk.DoubleVar(value=0.86), "floor": tk.DoubleVar(value=0.45),
             "page": tk.IntVar(value=1),
         }
+        self._load_settings()
         self._build()
         self.protocol("WM_DELETE_WINDOW", self._close)
         if HAS_DND:
             self.drop_target_register(DND_FILES)
             self.dnd_bind("<<Drop>>", lambda e: self.add_paths(self.tk.splitlist(e.data)))
 
+    def _load_settings(self):
+        """restore the last window settings; a missing or damaged file just means defaults"""
+        try:
+            with open(SETTINGS_FILE, encoding="utf-8") as fh:
+                saved = json.load(fh)
+            for k, val in saved.get("values", {}).items():
+                if k in self.v and k not in _NOT_SAVED:
+                    self.v[k].set(val)
+            if saved.get("geometry"):
+                self.geometry(saved["geometry"])
+        except Exception:
+            pass
+
+    def _save_settings(self):
+        try:
+            data = {"values": {k: v.get() for k, v in self.v.items() if k not in _NOT_SAVED}, "geometry": self.geometry()}
+            tmp = SETTINGS_FILE + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(data, fh, indent=1)
+            os.replace(tmp, SETTINGS_FILE)
+        except Exception:
+            pass
+
     def _close(self):
+        self._save_settings()
         if self.proc is not None and self.proc.is_alive():
             self.proc.terminate()
         self.destroy()

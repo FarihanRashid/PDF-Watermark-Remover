@@ -173,3 +173,8 @@ requirements.txt  models/ (downloaded AI weights, git-ignored)
 ## License
 Add a LICENSE file of your choice before publishing (e.g. MIT). Real-ESRGAN weights are downloaded from their
 original repository and carry their own license.
+
+## Self-check, trial runs and saved settings
+- `python -m wm_remover --doctor` checks Python, packages, the GPU and the AI models, and says what is missing.
+- `python -m wm_remover SRC DST --pages 3` is a trial run: only the first 3 pages are processed, SRC is never touched.
+- The window remembers its settings and size between runs (`settings.json` next to the app; delete it to reset).

@@ -1,4 +1,5 @@
 import argparse
+import os
 import sys
 from dataclasses import replace
 
@@ -6,6 +7,9 @@ from dataclasses import replace
 def main():
     import multiprocessing
     multiprocessing.freeze_support()
+    if "--doctor" in sys.argv[1:]:
+        from .doctor import run as doctor
+        raise SystemExit(doctor())
     if len(sys.argv) == 1:
         from .gui import run
         run()
@@ -19,6 +23,8 @@ def main():
     ap.add_argument("--batch", nargs="+", metavar="PATH", help="PDF files and/or folders; results go to a subfolder next to each PDF")
     ap.add_argument("--out-name", default="cleaned", help="batch output subfolder name (default: cleaned)")
     ap.add_argument("--inspect", type=int, metavar="PAGE", help="describe what is in the bottom 12%% of PAGE (1-based) and exit")
+    ap.add_argument("--doctor", action="store_true", help="check Python, packages, GPU and models, then exit")
+    ap.add_argument("--pages", type=int, metavar="N", help="trial run: process only the first N pages of SRC (writes DST, never touches SRC)")
     ap.add_argument("--preset", choices=list(PRESETS), default="balanced")
     ap.add_argument("--raster", choices=["auto", "always", "never"])
     ap.add_argument("--dpi", type=int, help="minimum render DPI while cleaning")
@@ -43,7 +49,7 @@ def main():
     rename = {"erase": "erase_boxes", "ink": "ink_t", "cut": "wm_cut", "repeated_text": "remove_repeated_text",
               "png": "use_png"}
     over = {rename.get(k, k): v for k, v in a.items()
-            if k not in ("src", "dst", "preset", "inspect", "batch", "out_name") and v is not None}
+            if k not in ("src", "dst", "preset", "inspect", "batch", "out_name", "doctor", "pages") and v is not None}
     o = replace(PRESETS[a["preset"]], **over)
     show = lambda f, m: print(f"{f:5.0%} {m}")
     if a["batch"]:
@@ -52,7 +58,23 @@ def main():
         for r in summ["results"]:
             print(r["status"].upper(), r["file"], r.get("output") or r.get("error") or "")
         return
-    print(process(a["src"], a["dst"], o, show))
+    src = a["src"]
+    trial = None
+    if a["pages"]:
+        import pymupdf
+        with pymupdf.open(src) as full:
+            n = min(a["pages"], len(full))
+            trial = os.path.splitext(os.path.abspath(a["dst"]))[0] + ".trial_src.pdf"
+            with pymupdf.open() as part:
+                part.insert_pdf(full, from_page=0, to_page=n - 1)
+                part.save(trial)
+        src = trial
+        print(f"trial run: first {n} page(s) only")
+    try:
+        print(process(src, a["dst"], o, show))
+    finally:
+        if trial and os.path.exists(trial):
+            os.remove(trial)
 
 
 if __name__ == "__main__":

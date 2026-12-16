@@ -9,3 +9,6 @@ build/
 *.spec
 *.part
 *_clean.pdf
+settings.json
+settings.json.tmp
+*.trial_src.pdf
