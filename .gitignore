@@ -1,0 +1,11 @@
+.venv/
+python311/
+__pycache__/
+*.pyc
+models/*.pth
+models/*.part
+dist/
+build/
+*.spec
+*.part
+*_clean.pdf
