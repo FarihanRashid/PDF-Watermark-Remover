@@ -26,6 +26,7 @@ def main():
     ap.add_argument("--doctor", action="store_true", help="check Python, packages, GPU and models, then exit")
     ap.add_argument("--pages", type=int, metavar="N", help="trial run: process only the first N pages of SRC (writes DST, never touches SRC)")
     ap.add_argument("--preset", choices=list(PRESETS), default="balanced")
+    ap.add_argument("--settings", metavar="JSON", help='GUI-named values for this run only, e.g. \'{"cut": 0.8, "multipage": false}\' (settings.json is not changed)')
     ap.add_argument("--raster", choices=["auto", "always", "never"])
     ap.add_argument("--dpi", type=int, help="minimum render DPI while cleaning")
     ap.add_argument("--out-dpi", type=int, help="output DPI, e.g. 600 / 1200 / 1600 (0 = keep)")
@@ -40,6 +41,15 @@ def main():
     for flag in ("structural", "multipage", "levels", "repeated-text", "repeat-dark", "png", "gray", "safe", "vectorize"):
         ap.add_argument(f"--{flag}", action=B, default=None)
     a = vars(ap.parse_args())
+    import json
+    from .settings import options_from
+    try:
+        base_values = json.loads(a["settings"]) if a["settings"] else {}
+        if not isinstance(base_values, dict):
+            raise ValueError("--settings must be a JSON object")
+        base = options_from(base_values, a["preset"])
+    except ValueError as e:
+        ap.error(str(e))
     if a["inspect"] and a["src"]:
         from .vector import inspect_page
         print(inspect_page(a["src"], a["inspect"] - 1))
@@ -49,8 +59,8 @@ def main():
     rename = {"erase": "erase_boxes", "ink": "ink_t", "cut": "wm_cut", "repeated_text": "remove_repeated_text",
               "png": "use_png"}
     over = {rename.get(k, k): v for k, v in a.items()
-            if k not in ("src", "dst", "preset", "inspect", "batch", "out_name", "doctor", "pages") and v is not None}
-    o = replace(PRESETS[a["preset"]], **over)
+            if k not in ("src", "dst", "preset", "settings", "inspect", "batch", "out_name", "doctor", "pages") and v is not None}
+    o = replace(base, **over)                    # preset + --settings, then the explicit flags win
     show = lambda f, m: print(f"{f:5.0%} {m}")
     if a["batch"]:
         from .pipeline import process_batch
