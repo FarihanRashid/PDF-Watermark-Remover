@@ -65,13 +65,16 @@ def strip_rotated_text(s):
     return s, removed
 
 
-def strip_repeated_text(doc, ratio, min_len=4, tol=3.0):
-    """Remove text lines (footers, URLs, copyright lines) that repeat with the same wording at the
-    same position on >= ratio of the pages. Page numbers / question numbers differ per page, so they stay."""
+def strip_repeated_text(doc, ratio, min_len=4, tol=3.0, band=0.12):
+    """Remove text lines (footers, headers, URLs, copyright lines) that repeat with the same wording at the
+    same position on >= ratio of the pages. Only lines inside the top and bottom `band` of the page are
+    considered: body text that repeats across a worksheet (questions, diagram labels) is never touched.
+    Page numbers / question numbers differ per page, so they stay."""
     n = len(doc)
     per_page, counts = [], Counter()
     for pno in range(n):
         keys = {}
+        H = doc[pno].rect.height
         for b in doc[pno].get_text("dict")["blocks"]:
             if b.get("type") != 0:
                 continue
@@ -79,6 +82,8 @@ def strip_repeated_text(doc, ratio, min_len=4, tol=3.0):
                 txt = "".join(s["text"] for s in ln["spans"]).strip()
                 if len(txt) < min_len:
                     continue
+                if band and H and band * H < ln["bbox"][3] and ln["bbox"][1] < (1 - band) * H:
+                    continue                     # sits in the body of the page: keep it
                 x0, y0 = ln["bbox"][0], ln["bbox"][1]
                 keys[(txt, round(x0 / tol), round(y0 / tol))] = fitz.Rect(ln["bbox"])
         per_page.append(keys)
